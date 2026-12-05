@@ -22,7 +22,7 @@
   }
   *{box-sizing:border-box;margin:0;padding:0}
   body{font:15px/1.45 system-ui,"Segoe UI",Roboto,sans-serif;background:var(--sl);color:var(--tx);padding:24px 16px 48px}
-  .wrap{max-width:960px;margin:0 auto}
+  .wrap{max-width:1040px;margin:0 auto}
   .hero{background:var(--navy);color:#fff;border-radius:12px;padding:28px 32px 24px;position:relative;overflow:hidden;margin-bottom:20px}
   .hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:5px;background:var(--jaune)}
   .hero h1{font-size:22px;letter-spacing:.3px;margin-bottom:6px}
@@ -54,13 +54,14 @@
   .row-ind .sub{font-size:12px;color:var(--mu)}
   .prog{height:8px;background:var(--sl);border-radius:4px;overflow:hidden;margin-top:6px}
   .prog i{display:block;height:100%;border-radius:4px}
-  .pies{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
-  @media(max-width:700px){.pies{grid-template-columns:1fr}}
-  .pie-card{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:18px 14px;text-align:center}
-  .pie-card svg{display:block;margin:0 auto 10px}
-  .pie-card .title{font-weight:700;font-size:13px}
-  .pie-card .pct{font-size:20px;font-weight:700;margin:4px 0 2px;font-variant-numeric:tabular-nums}
-  .pie-card .detail{font-size:12px;color:var(--mu)}
+  .pies{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+  @media(max-width:900px){.pies{grid-template-columns:repeat(3,1fr)}}
+  @media(max-width:600px){.pies{grid-template-columns:1fr 1fr}}
+  .pie-card{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:16px 10px;text-align:center}
+  .pie-card svg{display:block;margin:0 auto 8px}
+  .pie-card .title{font-weight:700;font-size:12px}
+  .pie-card .pct{font-size:18px;font-weight:700;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+  .pie-card .detail{font-size:11px;color:var(--mu)}
   .bigs{display:grid;gap:12px}
   .big{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:16px 20px;display:flex;align-items:center;gap:18px}
   .big .bar{width:6px;align-self:stretch;border-radius:3px;flex-shrink:0}
@@ -123,10 +124,8 @@
   }
   @media print{
     .date-bar{display:none!important}
-
     .clickable .lab::after{content:none}
     .detail-panel{display:none!important}
-
     @page{size:A4;margin:11mm}
     body{background:#fff;padding:0}
     .nav,.no-print{display:none!important}
@@ -151,6 +150,7 @@
     <button type="button" data-mode="pose" class="on" id="btn-pose">1 · Pose</button>
     <button type="button" data-mode="depose" id="btn-depose">2 · Dépose</button>
     <button type="button" class="primary-action" onclick="window.print()">📄 PDF de cette vue</button>
+    <button type="button" id="btn-export" title="Export CSV de la vue">Export CSV</button>
     <button type="button" id="btn-refresh">Actualiser</button>
   </nav>
 
@@ -166,6 +166,7 @@
 const SUPABASE_URL = "https://thbqkeugjvsxbryfnzuo.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_2-Ij-nrTPeK6rB-kSD-QTg_b42zNakq";
 const EXCLUS = ["TEST_BOB", "MELUN"];
+const STORAGE_KEY = "pcle-mmm-synthese-v1";
 
 let ROWS = [];
 let CURRENT_CH = "ALL";
@@ -176,6 +177,19 @@ const done = r => r.Fait === true || r.Fait === "true" || r.admin_etat === "TERM
 const key = s => String(s || "").trim().toUpperCase();
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 const nf = n => (Math.round(n * 100) / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function loadPrefs() {
+  try {
+    const p = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    if (p.ch) CURRENT_CH = p.ch;
+    if (p.mode === "pose" || p.mode === "depose") MODE = p.mode;
+  } catch (_) {}
+}
+function savePrefs() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ch: CURRENT_CH, mode: MODE }));
+  } catch (_) {}
+}
 
 async function fetchAll() {
   let out = [], from = 0, step = 1000;
@@ -208,7 +222,6 @@ function cnt(rows, pred) {
 }
 
 function volBeton(rows, ancFilter) {
-  // ancFilter: true = only Anc, false = only non-Anc, null = all
   let sub = rows.filter(r => key(r.Tache) === "BETON" && done(r));
   if (ancFilter === true) sub = sub.filter(r => isAnc(r.Support));
   if (ancFilter === false) sub = sub.filter(r => !isAnc(r.Support));
@@ -255,18 +268,15 @@ function metricsDepose(rows) {
   };
 }
 
-
 function fmtDate(d) {
   if (!d) return "—";
-  // date_fait often "2026-10-26" or ISO
   const s = String(d).slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}/.test(s)) return s;
-  const [y,m,day] = s.split("-");
+  const [y, m, day] = s.split("-");
   return day + "/" + m + "/" + y;
 }
 
 function listSupports(rows, pred, onlyDone) {
-  // key = support + tache so ARMEMENT and ARMEMENT DOUBLE on same support both appear
   const map = new Map();
   rows.filter(pred).forEach(r => {
     const s = r.Support || "—";
@@ -278,7 +288,7 @@ function listSupports(rows, pred, onlyDone) {
       if (r.date_fait) map.get(k).date = r.date_fait;
     }
   });
-  let list = [...map.values()].sort((a,b) => {
+  let list = [...map.values()].sort((a, b) => {
     const c = a.support.localeCompare(b.support, "fr");
     return c !== 0 ? c : String(a.tache).localeCompare(String(b.tache), "fr");
   });
@@ -303,14 +313,13 @@ function detailHtml(title, list, showTache) {
 }
 
 function byDate(rows, ymd) {
-  // ymd = YYYY-MM-DD
-  return rows.filter(r => done(r) && r.date_fait && String(r.date_fait).slice(0,10) === ymd)
-    .sort((a,b) => {
-      const c = String(a.Chantier).localeCompare(String(b.Chantier),"fr");
+  return rows.filter(r => done(r) && r.date_fait && String(r.date_fait).slice(0, 10) === ymd)
+    .sort((a, b) => {
+      const c = String(a.Chantier).localeCompare(String(b.Chantier), "fr");
       if (c) return c;
-      const s = String(a.Support).localeCompare(String(b.Support),"fr");
+      const s = String(a.Support).localeCompare(String(b.Support), "fr");
       if (s) return s;
-      return String(a.Tache).localeCompare(String(b.Tache),"fr");
+      return String(a.Tache).localeCompare(String(b.Tache), "fr");
     });
 }
 
@@ -365,42 +374,41 @@ function bindClicks(root, rows) {
     el.addEventListener("click", (e) => {
       e.stopPropagation();
       const task = el.dataset.task;
-      const scope = el.dataset.scope || "all"; // reg | anc | all
+      const scope = el.dataset.scope || "all";
       let panel = el.nextElementSibling;
       if (panel && panel.classList.contains("detail-panel")) {
         panel.classList.toggle("open");
         if (!panel.classList.contains("open")) return;
       }
-      // remove other open panels in same card
       const card = el.closest(".col-card, .bigs, section");
       if (card) card.querySelectorAll(".detail-panel.open").forEach(p => {
         if (p !== panel) p.classList.remove("open");
       });
 
       let pred;
-      if (task === "fouille") pred = r => key(r.Tache)==="FOUILLE" && key(r.type)==="GC";
-      else if (task === "matage") pred = r => key(r.Tache)==="MATAGE" && key(r.type)==="GC";
-      else if (task === "console") pred = r => key(r.type)==="POSE" && (/CONSOLE DE LIGNE/i.test(r.Tache||"") || /\bPOUTRE\b/i.test(r.Tache||""));
-      else if (task === "armement") pred = r => key(r.type)==="POSE" && (key(r.Tache)==="ARMEMENT" || key(r.Tache)==="ARMEMENT DOUBLE");
-      else if (task === "connexion") pred = r => key(r.type)==="POSE" && key(r.Tache)==="CONNEXION";
-      else if (task === "de") pred = r => key(r.Tache)==="DE" && key(r.type)==="GC";
-      else if (task === "goudron") pred = r => key(r.Tache)==="GOUDRON";
-      else if (task === "ardrox") pred = r => key(r.Tache)==="ARDROX";
-      else if (task === "hauban") pred = r => key(r.type) === "POSE" && /HAUBAN ANCRAGE/i.test(r.Tache||"");
-      else if (task === "fktArm") pred = r => key(r.Tache)==="FKT ARMEMENT";
-      else if (task === "fktAt") pred = r => key(r.Tache)==="FKT APPAREIL TENDEUR";
-      else if (task === "dep-console") pred = r => key(r.type)==="DEPOSE" && (/CONSOLE DE LIGNE/i.test(r.Tache||"") || /\bPOUTRE\b/i.test(r.Tache||""));
-      else if (task === "dep-armement") pred = r => key(r.type)==="DEPOSE" && (key(r.Tache)==="ARMEMENT" || key(r.Tache)==="ARMEMENT DOUBLE");
-      else if (task === "dep-connexion") pred = r => key(r.type)==="DEPOSE" && key(r.Tache)==="CONNEXION";
-      else if (task === "dep-de") pred = r => key(r.type)==="DEPOSE" && key(r.Tache)==="DE";
-      else if (task === "dep-massif") pred = r => key(r.type)==="DEPOSE" && /MASSIF/i.test(r.Tache||"");
+      if (task === "fouille") pred = r => key(r.Tache) === "FOUILLE" && key(r.type) === "GC";
+      else if (task === "matage") pred = r => key(r.Tache) === "MATAGE" && key(r.type) === "GC";
+      else if (task === "console") pred = r => key(r.type) === "POSE" && (/CONSOLE DE LIGNE/i.test(r.Tache || "") || /\bPOUTRE\b/i.test(r.Tache || ""));
+      else if (task === "armement") pred = r => key(r.type) === "POSE" && (key(r.Tache) === "ARMEMENT" || key(r.Tache) === "ARMEMENT DOUBLE");
+      else if (task === "connexion") pred = r => key(r.type) === "POSE" && key(r.Tache) === "CONNEXION";
+      else if (task === "de") pred = r => key(r.Tache) === "DE" && key(r.type) === "GC";
+      else if (task === "goudron") pred = r => key(r.Tache) === "GOUDRON";
+      else if (task === "ardrox") pred = r => key(r.Tache) === "ARDROX";
+      else if (task === "hauban") pred = r => key(r.type) === "POSE" && /HAUBAN ANCRAGE/i.test(r.Tache || "");
+      else if (task === "fktArm") pred = r => key(r.Tache) === "FKT ARMEMENT";
+      else if (task === "fktAt") pred = r => key(r.Tache) === "FKT APPAREIL TENDEUR";
+      else if (task === "dep-console") pred = r => key(r.type) === "DEPOSE" && (/CONSOLE DE LIGNE/i.test(r.Tache || "") || /\bPOUTRE\b/i.test(r.Tache || ""));
+      else if (task === "dep-armement") pred = r => key(r.type) === "DEPOSE" && (key(r.Tache) === "ARMEMENT" || key(r.Tache) === "ARMEMENT DOUBLE");
+      else if (task === "dep-connexion") pred = r => key(r.type) === "DEPOSE" && key(r.Tache) === "CONNEXION";
+      else if (task === "dep-de") pred = r => key(r.type) === "DEPOSE" && key(r.Tache) === "DE";
+      else if (task === "dep-massif") pred = r => key(r.type) === "DEPOSE" && /MASSIF/i.test(r.Tache || "");
       else pred = () => false;
 
       if (scope === "reg") pred = (orig => r => orig(r) && !isAnc(r.Support))(pred);
       if (scope === "anc") pred = (orig => r => orig(r) && isAnc(r.Support))(pred);
 
       const list = listSupports(rows, pred, false);
-      const title = el.querySelector(".lab")?.textContent?.replace(/\s*›\s*$/,"").trim() || task;
+      const title = el.querySelector(".lab")?.textContent?.replace(/\s*›\s*$/, "").trim() || task;
       const showTache = task === "armement" || task === "dep-armement" || task === "console" || task === "dep-console";
       const htmlPanel = detailHtml(title, list, showTache);
       if (panel && panel.classList.contains("detail-panel")) {
@@ -417,12 +425,12 @@ function pie(doneN, total, color, label) {
   const circ = 2 * Math.PI * 50;
   const dash = (p / 100) * circ;
   return `<div class="pie-card">
-    <svg width="130" height="130" viewBox="0 0 130 130">
+    <svg width="120" height="120" viewBox="0 0 130 130">
       <circle cx="65" cy="65" r="50" fill="none" stroke="#eef1f3" stroke-width="16"/>
       <circle cx="65" cy="65" r="50" fill="none" stroke="${color}" stroke-width="16"
         stroke-dasharray="${dash.toFixed(1)} ${circ.toFixed(1)}" transform="rotate(-90 65 65)"/>
-      <text x="65" y="62" text-anchor="middle" font-size="20" font-weight="700" fill="#1a232c">${p}%</text>
-      <text x="65" y="78" text-anchor="middle" font-size="10" fill="#6b7884">${label}</text>
+      <text x="65" y="62" text-anchor="middle" font-size="18" font-weight="700" fill="#1a232c">${p}%</text>
+      <text x="65" y="78" text-anchor="middle" font-size="9" fill="#6b7884">${label}</text>
     </svg>
     <div class="title">${label}</div>
     <div class="pct" style="color:${color}">${doneN} / ${total}</div>
@@ -431,18 +439,18 @@ function pie(doneN, total, color, label) {
 
 function rowInd(lab, pair, color, task, scope) {
   const [d, t] = pair;
-  const attrs = task ? ` data-task="${task}" data-scope="${scope||"all"}" class="row-ind clickable"` : ` class="row-ind"`;
+  const attrs = task ? ` data-task="${task}" data-scope="${scope || "all"}" class="row-ind clickable"` : ` class="row-ind"`;
   return `<div${attrs}><div><div class="lab">${lab}</div>
-    <div class="prog"><i style="width:${pct(d,t)}%;background:${color}"></i></div></div>
+    <div class="prog"><i style="width:${pct(d, t)}%;background:${color}"></i></div></div>
     <div class="val">${d} <span class="sub">/ ${t}</span></div></div>`;
 }
 
 function big(lab, pair, sub, color, task, scope) {
   const [d, t] = pair;
-  const attrs = task ? ` data-task="${task}" data-scope="${scope||"all"}" class="big clickable"` : ` class="big"`;
+  const attrs = task ? ` data-task="${task}" data-scope="${scope || "all"}" class="big clickable"` : ` class="big"`;
   return `<div${attrs}><div class="bar" style="background:${color}"></div>
     <div class="content"><div class="lab">${lab}</div><div class="val">${d} / ${t}</div>
-    <div class="sub">${sub}</div></div><div class="right">${pct(d,t)} %</div></div>`;
+    <div class="sub">${sub}</div></div><div class="right">${pct(d, t)} %</div></div>`;
 }
 
 function renderPose(ch) {
@@ -450,7 +458,7 @@ function renderPose(ch) {
   const m = metrics(rows);
   const fouilleAll = m.fReg[0] + m.fAnc[0];
   const fouilleTot = m.fReg[1] + m.fAnc[1];
-  const supportDone = m.mReg[0]; // supports = matage hors Anc
+  const supportDone = m.mReg[0];
   const supportTot = m.mReg[1];
 
   document.getElementById("hero-title").textContent =
@@ -464,10 +472,10 @@ function renderPose(ch) {
   document.getElementById("btn-depose").classList.remove("on");
 
   let html = dateFilterBar() + `<div class="kpis">
-    <div class="kpi"><div class="lab">Fouilles (tous)</div><div class="val">${pct(fouilleAll,fouilleTot)} %</div><div class="sub">${fouilleAll} / ${fouilleTot}</div></div>
+    <div class="kpi"><div class="lab">Fouilles (tous)</div><div class="val">${pct(fouilleAll, fouilleTot)} %</div><div class="sub">${fouilleAll} / ${fouilleTot}</div></div>
     <div class="kpi fb"><div class="lab">Supports (hors Anc)</div><div class="val">${supportDone}</div><div class="sub">matage − Anc · ${supportDone}/${supportTot}</div></div>
     <div class="kpi gc"><div class="lab">Béton coulé</div><div class="val">${nf(m.betonAll)} m³</div><div class="sub">${nf(m.betonReg)} + ${nf(m.betonAnc)} Anc</div></div>
-    <div class="kpi pose"><div class="lab">Console / Poutre</div><div class="val">${pct(m.console[0],m.console[1])} %</div><div class="sub">${m.console[0]} / ${m.console[1]}</div></div>
+    <div class="kpi pose"><div class="lab">Console / Poutre</div><div class="val">${pct(m.console[0], m.console[1])} %</div><div class="sub">${m.console[0]} / ${m.console[1]}</div></div>
   </div>`;
 
   html += `<section><h2>Supports classiques / Supports Ancrage</h2><div class="split">
@@ -488,10 +496,13 @@ function renderPose(ch) {
     </div>
   </div></section>`;
 
-  html += `<section><h2>Avancement visuel</h2><div class="pies">
-    ${pie(m.fReg[0], m.fReg[1], "#2f6f9f", "Classiques")}
-    ${pie(m.fAnc[0], m.fAnc[1], "#0e9aa7", "Ancrages")}
+  /* ── Camemberts Pose : Fouilles + Console + Armement + Connexion ── */
+  html += `<section><h2>Avancement visuel — Pose</h2><div class="pies">
+    ${pie(m.fReg[0], m.fReg[1], "#2f6f9f", "Fouilles class.")}
+    ${pie(m.fAnc[0], m.fAnc[1], "#0e9aa7", "Fouilles Anc")}
     ${pie(m.console[0], m.console[1], "#2f8f63", "Console/Poutre")}
+    ${pie(m.armement[0], m.armement[1], "#8a5fb0", "Armements")}
+    ${pie(m.connexion[0], m.connexion[1], "#2f6f9f", "Connexions")}
   </div></section>`;
 
   html += `<section><h2>Pose — Avancement</h2><div class="bigs">
@@ -510,16 +521,17 @@ function renderPose(ch) {
   if (ch === "ALL") {
     const chantiers = [...new Set(ROWS.map(r => r.Chantier))].sort((a, b) => a.localeCompare(b, "fr"));
     html += `<section><h2>Synthèse par chantier</h2><table>
-      <thead><tr><th>Chantier</th><th class="n">Fouilles class.</th><th class="n">Fouilles Anc</th><th class="n">Supports</th><th class="n">Béton</th><th class="n">Consoles</th></tr></thead><tbody>`;
+      <thead><tr><th>Chantier</th><th class="n">Fouilles class.</th><th class="n">Fouilles Anc</th><th class="n">Supports</th><th class="n">Béton</th><th class="n">Consoles</th><th class="n">Armements</th><th class="n">Connexions</th></tr></thead><tbody>`;
     chantiers.forEach(c => {
       const mm = metrics(filterCh(ROWS, c));
-      const ok = mm.fReg[0] + mm.fAnc[0] > 0;
       html += `<tr><td><strong>${c}</strong></td>
-        <td class="n ${mm.fReg[0]===mm.fReg[1]&&mm.fReg[1]? "ok": mm.fReg[0]?"":"bad"}">${mm.fReg[0]}/${mm.fReg[1]}</td>
-        <td class="n ${mm.fAnc[0]===mm.fAnc[1]&&mm.fAnc[1]? "ok": mm.fAnc[0]?"":"bad"}">${mm.fAnc[0]}/${mm.fAnc[1]}</td>
+        <td class="n ${mm.fReg[0] === mm.fReg[1] && mm.fReg[1] ? "ok" : mm.fReg[0] ? "" : "bad"}">${mm.fReg[0]}/${mm.fReg[1]}</td>
+        <td class="n ${mm.fAnc[0] === mm.fAnc[1] && mm.fAnc[1] ? "ok" : mm.fAnc[0] ? "" : "bad"}">${mm.fAnc[0]}/${mm.fAnc[1]}</td>
         <td class="n">${mm.mReg[0]}/${mm.mReg[1]}</td>
         <td class="n">${nf(mm.betonAll)} m³</td>
-        <td class="n">${mm.console[0]}/${mm.console[1]}</td></tr>`;
+        <td class="n">${mm.console[0]}/${mm.console[1]}</td>
+        <td class="n">${mm.armement[0]}/${mm.armement[1]}</td>
+        <td class="n">${mm.connexion[0]}/${mm.connexion[1]}</td></tr>`;
     });
     html += `</tbody></table></section>`;
   }
@@ -532,8 +544,8 @@ function renderPose(ch) {
 function renderDepose(ch) {
   const rows = filterCh(ROWS, ch);
   const d = metricsDepose(rows);
-  const totalT = d.console[1]+d.armement[1]+d.connexion[1]+d.de[1]+d.massif[1];
-  const totalD = d.console[0]+d.armement[0]+d.connexion[0]+d.de[0]+d.massif[0];
+  const totalT = d.console[1] + d.armement[1] + d.connexion[1] + d.de[1] + d.massif[1];
+  const totalD = d.console[0] + d.armement[0] + d.connexion[0] + d.de[0] + d.massif[0];
 
   document.getElementById("hero-title").textContent =
     ch === "ALL" ? "Synthèse Direction — Dépose" : "Dépose — " + ch;
@@ -546,11 +558,19 @@ function renderDepose(ch) {
   document.getElementById("btn-depose").classList.add("on");
 
   let html = dateFilterBar() + `<div class="kpis">
-    <div class="kpi"><div class="lab">Dépose totale</div><div class="val">${pct(totalD,totalT)} %</div><div class="sub">${totalD} / ${totalT} tâches suivies</div></div>
+    <div class="kpi"><div class="lab">Dépose totale</div><div class="val">${pct(totalD, totalT)} %</div><div class="sub">${totalD} / ${totalT} tâches suivies</div></div>
     <div class="kpi fb"><div class="lab">Console / Poutre déposées</div><div class="val">${d.console[0]}</div><div class="sub">/ ${d.console[1]}</div></div>
     <div class="kpi gc"><div class="lab">Massifs</div><div class="val">${d.massif[0]}</div><div class="sub">/ ${d.massif[1]}</div></div>
     <div class="kpi pose"><div class="lab">Armements déposés</div><div class="val">${d.armement[0]}</div><div class="sub">/ ${d.armement[1]}</div></div>
   </div>`;
+
+  html += `<section><h2>Avancement visuel — Dépose</h2><div class="pies">
+    ${pie(d.console[0], d.console[1], "#2f8f63", "Console/Poutre")}
+    ${pie(d.armement[0], d.armement[1], "#8a5fb0", "Armements")}
+    ${pie(d.connexion[0], d.connexion[1], "#2f6f9f", "Connexions")}
+    ${pie(d.de[0], d.de[1], "#b7881a", "DE")}
+    ${pie(d.massif[0], d.massif[1], "#c4543b", "Massifs")}
+  </div></section>`;
 
   html += `<section><h2>Dépose — Avancement</h2><div class="bigs">
     ${big("Console / Poutre", d.console, "dépose CONSOLE DE LIGNE + POUTRE", "var(--pose)", "dep-console")}
@@ -566,6 +586,7 @@ function renderDepose(ch) {
 }
 
 function go() {
+  savePrefs();
   if (MODE === "depose") renderDepose(CURRENT_CH);
   else renderPose(CURRENT_CH);
 }
@@ -582,12 +603,44 @@ function buildNav() {
   }));
 }
 
+function exportCsv() {
+  const rows = filterCh(ROWS, CURRENT_CH);
+  const list = rows.filter(r => {
+    if (MODE === "depose") return key(r.type) === "DEPOSE";
+    return true;
+  });
+  const headers = ["Chantier", "Support", "Tache", "type", "Fait", "date_fait", "beton_coule"];
+  const esc = v => {
+    const s = String(v ?? "");
+    return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const lines = [headers.join(";")];
+  list.forEach(r => {
+    lines.push([
+      r.Chantier, r.Support, r.Tache, r.type,
+      done(r) ? "oui" : "non",
+      r.date_fait || "",
+      r.beton_coule ?? ""
+    ].map(esc).join(";"));
+  });
+  const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `pcle-mmm-${MODE}-${CURRENT_CH === "ALL" ? "tous" : CURRENT_CH}-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
 async function load() {
   document.getElementById("content").innerHTML = `<div class="loading">Chargement depuis Supabase…</div>`;
   try {
     ROWS = await fetchAll();
     document.getElementById("hero-date").textContent =
       "Mis à jour à " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    // Restaurer le chantier s'il existe encore
+    if (CURRENT_CH !== "ALL" && !ROWS.some(r => key(r.Chantier) === key(CURRENT_CH))) {
+      CURRENT_CH = "ALL";
+    }
     buildNav();
     go();
   } catch (e) {
@@ -600,6 +653,9 @@ async function load() {
 document.getElementById("btn-pose").onclick = () => { MODE = "pose"; go(); };
 document.getElementById("btn-depose").onclick = () => { MODE = "depose"; go(); };
 document.getElementById("btn-refresh").onclick = load;
+document.getElementById("btn-export").onclick = exportCsv;
+
+loadPrefs();
 load();
 </script>
 </body>
