@@ -270,7 +270,6 @@ function metricsDepose(rows) {
     console: cnt(dep, r => /CONSOLE DE LIGNE/i.test(r.Tache || "") || /\bPOUTRE\b/i.test(r.Tache || "")),
     armement: cnt(dep, r => key(r.Tache) === "ARMEMENT" || key(r.Tache) === "ARMEMENT DOUBLE"),
     connexion: cnt(dep, r => key(r.Tache) === "CONNEXION"),
-    de: cnt(dep, r => key(r.Tache) === "DE"),
     massif: cnt(dep, r => /MASSIF/i.test(r.Tache || ""))
   };
 }
@@ -430,7 +429,6 @@ function bindClicks(root, rows) {
       else if (task === "dep-console") pred = r => key(r.type) === "DEPOSE" && (/CONSOLE DE LIGNE/i.test(r.Tache || "") || /\bPOUTRE\b/i.test(r.Tache || ""));
       else if (task === "dep-armement") pred = r => key(r.type) === "DEPOSE" && (key(r.Tache) === "ARMEMENT" || key(r.Tache) === "ARMEMENT DOUBLE");
       else if (task === "dep-connexion") pred = r => key(r.type) === "DEPOSE" && key(r.Tache) === "CONNEXION";
-      else if (task === "dep-de") pred = r => key(r.type) === "DEPOSE" && key(r.Tache) === "DE";
       else if (task === "dep-massif") pred = r => key(r.type) === "DEPOSE" && /MASSIF/i.test(r.Tache || "");
       else pred = () => false;
 
@@ -637,8 +635,8 @@ function renderPose(ch) {
 function renderDepose(ch) {
   const rows = filterCh(ROWS, ch);
   const d = metricsDepose(rows);
-  const totalT = d.console[1] + d.armement[1] + d.connexion[1] + d.de[1] + d.massif[1];
-  const totalD = d.console[0] + d.armement[0] + d.connexion[0] + d.de[0] + d.massif[0];
+  const totalT = d.console[1] + d.armement[1] + d.connexion[1] + d.massif[1];
+  const totalD = d.console[0] + d.armement[0] + d.connexion[0] + d.massif[0];
 
   document.getElementById("hero-title").textContent =
     ch === "ALL" ? "Synthèse Direction — Dépose" : "Dépose — " + ch;
@@ -661,7 +659,6 @@ function renderDepose(ch) {
     ${pie(d.console[0], d.console[1], "#2f8f63", "Console/Poutre")}
     ${pie(d.armement[0], d.armement[1], "#8a5fb0", "Armements")}
     ${pie(d.connexion[0], d.connexion[1], "#2f6f9f", "Connexions")}
-    ${pie(d.de[0], d.de[1], "#b7881a", "DE")}
     ${pie(d.massif[0], d.massif[1], "#c4543b", "Massifs")}
   </div></section>`;
 
@@ -669,7 +666,6 @@ function renderDepose(ch) {
     ${big("Console / Poutre", d.console, "dépose CONSOLE DE LIGNE + POUTRE", "var(--pose)", "dep-console")}
     ${big("Armements", d.armement, "dépose ARMEMENT + ARMEMENT DOUBLE", "var(--pose)", "dep-armement")}
     ${big("Connexions", d.connexion, "dépose CONNEXION", "var(--sx)", "dep-connexion")}
-    ${big("DE", d.de, "dépose DE", "var(--gc)", "dep-de")}
     ${big("Massif / Haut massif", d.massif, "MASSIF + HAUT MASSIF", "var(--dep)", "dep-massif")}
   </div></section>`;
 
