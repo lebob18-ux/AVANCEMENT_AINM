@@ -54,14 +54,18 @@
   .row-ind .sub{font-size:12px;color:var(--mu)}
   .prog{height:8px;background:var(--sl);border-radius:4px;overflow:hidden;margin-top:6px}
   .prog i{display:block;height:100%;border-radius:4px}
-  .pies{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
-  @media(max-width:900px){.pies{grid-template-columns:repeat(3,1fr)}}
-  @media(max-width:600px){.pies{grid-template-columns:1fr 1fr}}
-  .pie-card{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:16px 10px;text-align:center}
-  .pie-card svg{display:block;margin:0 auto 8px}
-  .pie-card .title{font-weight:700;font-size:12px}
+  .pies{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;align-items:stretch}
+  @media(max-width:900px){.pies{grid-template-columns:1fr 1fr}}
+  @media(max-width:480px){.pies{grid-template-columns:1fr}}
+  .pie-card{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:18px 12px;text-align:center}
+  .pie-card svg{display:block;margin:0 auto 10px}
+  .pie-card .title{font-weight:700;font-size:13px}
   .pie-card .pct{font-size:18px;font-weight:700;margin:4px 0 2px;font-variant-numeric:tabular-nums}
-  .pie-card .detail{font-size:11px;color:var(--mu)}
+  .pie-card .detail{font-size:11px;color:var(--mu);margin-top:2px}
+  .pie-card .legend{display:flex;flex-direction:column;gap:4px;margin-top:8px;font-size:11px;text-align:left;padding:0 6px}
+  .pie-card .legend span{display:flex;align-items:center;gap:6px}
+  .pie-card .legend i{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+  .pie-card.double{padding:16px 14px}
   .bigs{display:grid;gap:12px}
   .big{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:16px 20px;display:flex;align-items:center;gap:18px}
   .big .bar{width:6px;align-self:stretch;border-radius:3px;flex-shrink:0}
@@ -141,7 +145,6 @@
     <div class="meta">
       <span id="hero-meta">—</span>
       <span id="hero-date"></span>
-      <span>TEST_BOB exclu</span>
     </div>
   </header>
 
@@ -239,7 +242,11 @@ function metrics(rows) {
   const armement = cnt(rows, r => key(r.type) === "POSE" && (key(r.Tache) === "ARMEMENT" || key(r.Tache) === "ARMEMENT DOUBLE"));
   const connexion = cnt(rows, r => key(r.type) === "POSE" && key(r.Tache) === "CONNEXION");
   const de = cnt(rows, r => key(r.Tache) === "DE" && key(r.type) === "GC");
+  const deReg = cnt(rows, r => key(r.Tache) === "DE" && key(r.type) === "GC" && !isAnc(r.Support));
+  const deAnc = cnt(rows, r => key(r.Tache) === "DE" && key(r.type) === "GC" && isAnc(r.Support));
   const goudron = cnt(rows, r => key(r.Tache) === "GOUDRON");
+  const goudronReg = cnt(rows, r => key(r.Tache) === "GOUDRON" && !isAnc(r.Support));
+  const goudronAnc = cnt(rows, r => key(r.Tache) === "GOUDRON" && isAnc(r.Support));
   const ardrox = cnt(rows, r => key(r.Tache) === "ARDROX");
   const fktArm = cnt(rows, r => key(r.Tache) === "FKT ARMEMENT");
   const fktAt = cnt(rows, r => key(r.Tache) === "FKT APPAREIL TENDEUR");
@@ -252,7 +259,7 @@ function metrics(rows) {
     betonAnc: volBeton(rows, true),
     betonAll: volBeton(rows, null),
     console: console_, armement, connexion,
-    de, goudron, ardrox, ardroxAnc, ardroxReg, hauban, fktArm, fktAt,
+    de, deReg, deAnc, goudron, goudronReg, goudronAnc, ardrox, ardroxAnc, ardroxReg, hauban, fktArm, fktAt,
     _rows: rows
   };
 }
@@ -312,36 +319,56 @@ function detailHtml(title, list, showTache) {
   return `<div class="detail-panel open"><div class="dh">${title} · ${doneN}/${list.length}</div>${items}${more}</div>`;
 }
 
-function byDate(rows, ymd) {
-  return rows.filter(r => done(r) && r.date_fait && String(r.date_fait).slice(0, 10) === ymd)
-    .sort((a, b) => {
-      const c = String(a.Chantier).localeCompare(String(b.Chantier), "fr");
-      if (c) return c;
-      const s = String(a.Support).localeCompare(String(b.Support), "fr");
-      if (s) return s;
-      return String(a.Tache).localeCompare(String(b.Tache), "fr");
-    });
+function byDateRange(rows, from, to) {
+  return rows.filter(r => {
+    if (!done(r) || !r.date_fait) return false;
+    const d = String(r.date_fait).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+    if (from && to) return d >= from && d <= to;
+    if (from) return d === from;
+    if (to) return d === to;
+    return false;
+  }).sort((a, b) => {
+    const da = String(a.date_fait).slice(0, 10);
+    const db = String(b.date_fait).slice(0, 10);
+    if (da !== db) return da.localeCompare(db);
+    const c = String(a.Chantier).localeCompare(String(b.Chantier), "fr");
+    if (c) return c;
+    const s = String(a.Support).localeCompare(String(b.Support), "fr");
+    if (s) return s;
+    return String(a.Tache).localeCompare(String(b.Tache), "fr");
+  });
 }
 
 function dateFilterBar() {
   return `<div class="date-bar no-print">
-    <label for="filter-date">Faits le</label>
-    <input type="date" id="filter-date" />
+    <label for="filter-date-from">Faits du</label>
+    <input type="date" id="filter-date-from" />
+    <label for="filter-date-to">au</label>
+    <input type="date" id="filter-date-to" />
     <button type="button" class="primary" id="btn-date-go">Voir</button>
     <button type="button" id="btn-date-clear">Effacer</button>
   </div>
   <div id="date-results" class="no-print"></div>`;
 }
 
-function showDateResults(ymd) {
+function showDateResults(from, to) {
   const box = document.getElementById("date-results");
   if (!box) return;
-  if (!ymd) { box.innerHTML = ""; return; }
+  if (!from && !to) { box.innerHTML = ""; return; }
+  if (from && !to) to = from;
+  if (to && !from) from = to;
+  if (from > to) { const tmp = from; from = to; to = tmp; }
+
   const rows = filterCh(ROWS, CURRENT_CH);
-  const list = byDate(rows, ymd);
+  const list = byDateRange(rows, from, to);
+  const label = from === to
+    ? `le ${fmtDate(from)}`
+    : `du ${fmtDate(from)} au ${fmtDate(to)}`;
+
   if (!list.length) {
-    box.innerHTML = `<div class="date-results"><h3>Rien de terminé le ${fmtDate(ymd)}</h3>
-      <p style="color:var(--mu);font-size:13px">Aucune tâche avec date_fait = ${fmtDate(ymd)} sur cette vue.</p></div>`;
+    box.innerHTML = `<div class="date-results"><h3>Rien de terminé ${label}</h3>
+      <p style="color:var(--mu);font-size:13px">Aucune tâche avec date_fait dans cette période sur cette vue.</p></div>`;
     return;
   }
   const items = list.map(r =>
@@ -353,7 +380,7 @@ function showDateResults(ymd) {
     </div>`
   ).join("");
   box.innerHTML = `<div class="date-results">
-    <h3>${list.length} tâche(s) terminée(s) le ${fmtDate(ymd)}</h3>
+    <h3>${list.length} tâche(s) terminée(s) ${label}</h3>
     <div class="item head"><span>Chantier</span><span>Support</span><span>Tâche</span><span>Date</span></div>
     ${items}
   </div>`;
@@ -362,11 +389,14 @@ function showDateResults(ymd) {
 function bindDateFilter() {
   const go = document.getElementById("btn-date-go");
   const clear = document.getElementById("btn-date-clear");
-  const inp = document.getElementById("filter-date");
-  if (!go || !inp) return;
-  go.onclick = () => showDateResults(inp.value || "");
-  clear.onclick = () => { inp.value = ""; showDateResults(""); };
-  inp.onchange = () => { if (inp.value) showDateResults(inp.value); };
+  const from = document.getElementById("filter-date-from");
+  const to = document.getElementById("filter-date-to");
+  if (!go || !from || !to) return;
+  const run = () => showDateResults(from.value || "", to.value || "");
+  go.onclick = run;
+  clear.onclick = () => { from.value = ""; to.value = ""; showDateResults("", ""); };
+  from.onchange = () => { if (from.value || to.value) run(); };
+  to.onchange = () => { if (from.value || to.value) run(); };
 }
 
 function bindClicks(root, rows) {
@@ -420,20 +450,59 @@ function bindClicks(root, rows) {
   });
 }
 
-function pie(doneN, total, color, label) {
+function pie(doneN, total, color, label, detail) {
   const p = pct(doneN, total);
   const circ = 2 * Math.PI * 50;
   const dash = (p / 100) * circ;
+  const det = detail ? `<div class="detail">${detail}</div>` : "";
   return `<div class="pie-card">
-    <svg width="120" height="120" viewBox="0 0 130 130">
+    <svg width="130" height="130" viewBox="0 0 130 130">
       <circle cx="65" cy="65" r="50" fill="none" stroke="#eef1f3" stroke-width="16"/>
       <circle cx="65" cy="65" r="50" fill="none" stroke="${color}" stroke-width="16"
         stroke-dasharray="${dash.toFixed(1)} ${circ.toFixed(1)}" transform="rotate(-90 65 65)"/>
-      <text x="65" y="62" text-anchor="middle" font-size="18" font-weight="700" fill="#1a232c">${p}%</text>
-      <text x="65" y="78" text-anchor="middle" font-size="9" fill="#6b7884">${label}</text>
+      <text x="65" y="62" text-anchor="middle" font-size="20" font-weight="700" fill="#1a232c">${p}%</text>
+      <text x="65" y="78" text-anchor="middle" font-size="10" fill="#6b7884">${label}</text>
     </svg>
     <div class="title">${label}</div>
     <div class="pct" style="color:${color}">${doneN} / ${total}</div>
+    ${det}
+  </div>`;
+}
+
+/** Double anneau concentrique : intérieur = supports classiques, extérieur = ancrage */
+function doublePie(innerDone, innerTot, outerDone, outerTot, title, innerLabel, outerLabel, colIn, colOut, centerSub) {
+  const pIn = pct(innerDone, innerTot);
+  const pOut = pct(outerDone, outerTot);
+  const circIn = 2 * Math.PI * 36;
+  const circOut = 2 * Math.PI * 54;
+  const dashIn = (pIn / 100) * circIn;
+  const dashOut = (pOut / 100) * circOut;
+  const cIn = colIn || "#2f6f9f";
+  const cOut = colOut || "#0e9aa7";
+  const sub = centerSub || "";
+  return `<div class="pie-card double">
+    <svg width="160" height="160" viewBox="0 0 160 160">
+      <!-- Anneau extérieur -->
+      <circle cx="80" cy="80" r="54" fill="none" stroke="#eef1f3" stroke-width="14"/>
+      <circle cx="80" cy="80" r="54" fill="none" stroke="${cOut}" stroke-width="14"
+        stroke-dasharray="${dashOut.toFixed(1)} ${circOut.toFixed(1)}" transform="rotate(-90 80 80)"
+        stroke-linecap="round"/>
+      <!-- Anneau intérieur -->
+      <circle cx="80" cy="80" r="36" fill="none" stroke="#eef1f3" stroke-width="14"/>
+      <circle cx="80" cy="80" r="36" fill="none" stroke="${cIn}" stroke-width="14"
+        stroke-dasharray="${dashIn.toFixed(1)} ${circIn.toFixed(1)}" transform="rotate(-90 80 80)"
+        stroke-linecap="round"/>
+      <!-- % intérieur au centre uniquement -->
+      <text x="80" y="77" text-anchor="middle" font-size="16" font-weight="700" fill="${cIn}">${pIn}%</text>
+      <text x="80" y="91" text-anchor="middle" font-size="9" fill="#6b7884">${sub}</text>
+      <!-- % extérieur hors cercle (haut droite) -->
+      <text x="152" y="26" text-anchor="end" font-size="14" font-weight="700" fill="${cOut}">${pOut}%</text>
+    </svg>
+    <div class="title">${title}</div>
+    <div class="legend">
+      <span><i style="background:${cIn}"></i><strong>${innerLabel}</strong> · ${pIn}% · ${innerDone}/${innerTot}</span>
+      <span><i style="background:${cOut}"></i><strong>${outerLabel}</strong> · ${pOut}% · ${outerDone}/${outerTot}</span>
+    </div>
   </div>`;
 }
 
@@ -463,7 +532,7 @@ function renderPose(ch) {
 
   document.getElementById("hero-title").textContent =
     ch === "ALL" ? "SUIVI PCLE-MMM · Synthèse Direction" : "Synthèse — " + ch;
-  document.getElementById("hero-sub").textContent = "1 · Pose — Supports classiques vs Ancrage (live Supabase)";
+  document.getElementById("hero-sub").textContent = "1 · POSE";
   document.getElementById("hero-meta").textContent =
     ch === "ALL" ? [...new Set(ROWS.map(r => r.Chantier))].sort().join(" · ") : "Chantier " + ch;
 
@@ -486,23 +555,47 @@ function renderPose(ch) {
       ${rowInd("Console / Poutre", m.console, "var(--pose)", "console", "reg")}
       ${rowInd("Armements", m.armement, "var(--pose)", "armement", "reg")}
       ${rowInd("Connexions", m.connexion, "var(--sx)", "connexion", "reg")}
+      ${rowInd("DE", m.deReg, "var(--gc)", "de", "reg")}
+      ${rowInd("Goudron", m.goudronReg, "var(--gc)", "goudron", "reg")}
     </div>
     <div class="col-card"><h3>Supports Ancrage <span class="tag anc">contient Anc</span></h3>
       ${rowInd("Fouilles", m.fAnc, "var(--gc)", "fouille", "anc")}
       ${rowInd("Supports Ancrage (matage)", m.mAnc, "var(--fb)", "matage", "anc")}
       <div class="row-ind"><div><div class="lab">Béton coulé</div></div><div class="val">${nf(m.betonAnc)} m³</div></div>
       ${rowInd("Hauban ancrage", m.hauban, "var(--ad)", "hauban", "anc")}
+      ${rowInd("DE", m.deAnc, "var(--gc)", "de", "anc")}
+      ${rowInd("Goudron", m.goudronAnc, "var(--gc)", "goudron", "anc")}
       ${rowInd("Ardrox", m.ardroxAnc, "var(--gc)", "ardrox", "anc")}
     </div>
   </div></section>`;
 
-  /* ── Camemberts Pose : Fouilles + Console + Armement + Connexion ── */
+  /* ── Visuels Pose : 3 doubles anneaux + Connexion seul ── */
   html += `<section><h2>Avancement visuel — Pose</h2><div class="pies">
-    ${pie(m.fReg[0], m.fReg[1], "#2f6f9f", "Fouilles class.")}
-    ${pie(m.fAnc[0], m.fAnc[1], "#0e9aa7", "Fouilles Anc")}
-    ${pie(m.console[0], m.console[1], "#2f8f63", "Console/Poutre")}
-    ${pie(m.armement[0], m.armement[1], "#8a5fb0", "Armements")}
-    ${pie(m.connexion[0], m.connexion[1], "#2f6f9f", "Connexions")}
+    ${doublePie(
+      m.fReg[0], m.fReg[1],
+      m.fAnc[0], m.fAnc[1],
+      "Supp / Anc · Fouilles",
+      "Classiques (hors Anc)",
+      "Ancrage",
+      "#2f6f9f", "#0e9aa7", "class."
+    )}
+    ${doublePie(
+      m.console[0], m.console[1],
+      m.armement[0], m.armement[1],
+      "Console / Armement",
+      "Console / Poutre",
+      "Armement (simple + double)",
+      "#2f8f63", "#8a5fb0", "cons."
+    )}
+    ${pie(m.connexion[0], m.connexion[1], "#8a5fb0", "Connexions", "type POSE")}
+    ${doublePie(
+      m.de[0], m.de[1],
+      m.goudron[0], m.goudron[1],
+      "DE / Goudron",
+      "DE",
+      "Goudron",
+      "#b7881a", "#e08a1e", "DE"
+    )}
   </div></section>`;
 
   html += `<section><h2>Pose — Avancement</h2><div class="bigs">
@@ -549,7 +642,7 @@ function renderDepose(ch) {
 
   document.getElementById("hero-title").textContent =
     ch === "ALL" ? "Synthèse Direction — Dépose" : "Dépose — " + ch;
-  document.getElementById("hero-sub").textContent = "2 · Dépose — mêmes familles que la pose + DE + MASSIF (live Supabase)";
+  document.getElementById("hero-sub").textContent = "2 · DEPOSE";
   document.getElementById("hero-meta").textContent =
     ch === "ALL" ? [...new Set(ROWS.map(r => r.Chantier))].sort().join(" · ") : "Chantier " + ch;
 
