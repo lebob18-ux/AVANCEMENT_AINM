@@ -240,7 +240,9 @@ function metrics(rows) {
   const mAnc = cnt(rows, r => matage(r) && isAnc(r.Support));
   const console_ = cnt(rows, r => key(r.type) === "POSE" && (/CONSOLE DE LIGNE/i.test(r.Tache || "") || /\bPOUTRE\b/i.test(r.Tache || "")));
   const armement = cnt(rows, r => key(r.type) === "POSE" && (key(r.Tache) === "ARMEMENT" || key(r.Tache) === "ARMEMENT DOUBLE"));
-  const connexion = cnt(rows, r => key(r.type) === "POSE" && key(r.Tache) === "CONNEXION");
+  const connexion = cnt(rows, r => key(r.type) === "POSE" && /CONNEXION/i.test(r.Tache || ""));
+  const connexionStd = cnt(rows, r => key(r.type) === "POSE" && key(r.Tache) === "CONNEXION");
+  const connexionAutres = cnt(rows, r => key(r.type) === "POSE" && /CONNEXION/i.test(r.Tache || "") && key(r.Tache) !== "CONNEXION");
   const de = cnt(rows, r => key(r.Tache) === "DE" && key(r.type) === "GC");
   const deReg = cnt(rows, r => key(r.Tache) === "DE" && key(r.type) === "GC" && !isAnc(r.Support));
   const deAnc = cnt(rows, r => key(r.Tache) === "DE" && key(r.type) === "GC" && isAnc(r.Support));
@@ -258,7 +260,7 @@ function metrics(rows) {
     betonReg: volBeton(rows, false),
     betonAnc: volBeton(rows, true),
     betonAll: volBeton(rows, null),
-    console: console_, armement, connexion,
+    console: console_, armement, connexion, connexionStd, connexionAutres,
     de, deReg, deAnc, goudron, goudronReg, goudronAnc, ardrox, ardroxAnc, ardroxReg, hauban, fktArm, fktAt,
     _rows: rows
   };
@@ -269,7 +271,9 @@ function metricsDepose(rows) {
   return {
     console: cnt(dep, r => /CONSOLE DE LIGNE/i.test(r.Tache || "") || /\bPOUTRE\b/i.test(r.Tache || "")),
     armement: cnt(dep, r => key(r.Tache) === "ARMEMENT" || key(r.Tache) === "ARMEMENT DOUBLE"),
-    connexion: cnt(dep, r => key(r.Tache) === "CONNEXION"),
+    connexion: cnt(dep, r => /CONNEXION/i.test(r.Tache || "")),
+    connexionStd: cnt(dep, r => key(r.Tache) === "CONNEXION"),
+    connexionAutres: cnt(dep, r => /CONNEXION/i.test(r.Tache || "") && key(r.Tache) !== "CONNEXION"),
     massif: cnt(dep, r => /MASSIF/i.test(r.Tache || ""))
   };
 }
@@ -419,7 +423,7 @@ function bindClicks(root, rows) {
       else if (task === "matage") pred = r => key(r.Tache) === "MATAGE" && key(r.type) === "GC";
       else if (task === "console") pred = r => key(r.type) === "POSE" && (/CONSOLE DE LIGNE/i.test(r.Tache || "") || /\bPOUTRE\b/i.test(r.Tache || ""));
       else if (task === "armement") pred = r => key(r.type) === "POSE" && (key(r.Tache) === "ARMEMENT" || key(r.Tache) === "ARMEMENT DOUBLE");
-      else if (task === "connexion") pred = r => key(r.type) === "POSE" && key(r.Tache) === "CONNEXION";
+      else if (task === "connexion") pred = r => key(r.type) === "POSE" && /CONNEXION/i.test(r.Tache || "");
       else if (task === "de") pred = r => key(r.Tache) === "DE" && key(r.type) === "GC";
       else if (task === "goudron") pred = r => key(r.Tache) === "GOUDRON";
       else if (task === "ardrox") pred = r => key(r.Tache) === "ARDROX";
@@ -428,7 +432,7 @@ function bindClicks(root, rows) {
       else if (task === "fktAt") pred = r => key(r.Tache) === "FKT APPAREIL TENDEUR";
       else if (task === "dep-console") pred = r => key(r.type) === "DEPOSE" && (/CONSOLE DE LIGNE/i.test(r.Tache || "") || /\bPOUTRE\b/i.test(r.Tache || ""));
       else if (task === "dep-armement") pred = r => key(r.type) === "DEPOSE" && (key(r.Tache) === "ARMEMENT" || key(r.Tache) === "ARMEMENT DOUBLE");
-      else if (task === "dep-connexion") pred = r => key(r.type) === "DEPOSE" && key(r.Tache) === "CONNEXION";
+      else if (task === "dep-connexion") pred = r => key(r.type) === "DEPOSE" && /CONNEXION/i.test(r.Tache || "");
       else if (task === "dep-massif") pred = r => key(r.type) === "DEPOSE" && /MASSIF/i.test(r.Tache || "");
       else pred = () => false;
 
@@ -585,7 +589,14 @@ function renderPose(ch) {
       "Armement (simple + double)",
       "#2f8f63", "#8a5fb0", "cons."
     )}
-    ${pie(m.connexion[0], m.connexion[1], "#8a5fb0", "Connexions", "type POSE")}
+    ${doublePie(
+      m.connexionAutres[0], m.connexionAutres[1],
+      m.connexionStd[0], m.connexionStd[1],
+      "Connexions",
+      "Autres (CONNEXION3…)",
+      "CONNEXION",
+      "#d17fa5", "#8a5fb0", "autres"
+    )}
     ${doublePie(
       m.de[0], m.de[1],
       m.goudron[0], m.goudron[1],
@@ -658,7 +669,14 @@ function renderDepose(ch) {
   html += `<section><h2>Avancement visuel — Dépose</h2><div class="pies">
     ${pie(d.console[0], d.console[1], "#2f8f63", "Console/Poutre")}
     ${pie(d.armement[0], d.armement[1], "#8a5fb0", "Armements")}
-    ${pie(d.connexion[0], d.connexion[1], "#2f6f9f", "Connexions")}
+    ${doublePie(
+      d.connexionAutres[0], d.connexionAutres[1],
+      d.connexionStd[0], d.connexionStd[1],
+      "Connexions",
+      "Autres (CONNEXION3…)",
+      "CONNEXION",
+      "#0e9aa7", "#2f6f9f", "autres"
+    )}
     ${pie(d.massif[0], d.massif[1], "#c4543b", "Massifs")}
   </div></section>`;
 
