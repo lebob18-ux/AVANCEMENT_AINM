@@ -160,8 +160,8 @@
   <div id="content"><div class="loading">Chargement depuis Supabase…</div></div>
 
   <div class="foot">
-    <span>SUIVI PCLE-MMM</span>
-    <span>OUTIL BOB</span>
+    <span>SUIVI PCLE-MMM — Synthèse direction (live Supabase)</span>
+    <span>Supports Anc = n° contenant « Anc »</span>
   </div>
 </div>
 
@@ -508,6 +508,33 @@ function doublePie(innerDone, innerTot, outerDone, outerTot, title, innerLabel, 
   </div>`;
 }
 
+/** Triple anneau : intérieur = 1, milieu = 2, extérieur = 3 */
+function triplePie(d1, t1, d2, t2, d3, t3, title, l1, l2, l3, c1, c2, c3, centerSub) {
+  const p1 = pct(d1, t1), p2 = pct(d2, t2), p3 = pct(d3, t3);
+  const ring = (r, p, c) => {
+    const circ = 2 * Math.PI * r;
+    const dash = (p / 100) * circ;
+    return `<circle cx="80" cy="80" r="${r}" fill="none" stroke="#eef1f3" stroke-width="12"/>
+      <circle cx="80" cy="80" r="${r}" fill="none" stroke="${c}" stroke-width="12"
+        stroke-dasharray="${dash.toFixed(1)} ${circ.toFixed(1)}" transform="rotate(-90 80 80)" stroke-linecap="round"/>`;
+  };
+  return `<div class="pie-card double">
+    <svg width="160" height="160" viewBox="0 0 160 160">
+      ${ring(62, p3, c3)}
+      ${ring(46, p2, c2)}
+      ${ring(30, p1, c1)}
+      <text x="80" y="82" text-anchor="middle" font-size="14" font-weight="700" fill="${c1}">${p1}%</text>
+      <text x="80" y="92" text-anchor="middle" font-size="8" fill="#6b7884">${centerSub || ""}</text>
+    </svg>
+    <div class="title">${title}</div>
+    <div class="legend">
+      <span><i style="background:${c1}"></i><strong>${l1}</strong> · ${p1}% · ${d1}/${t1}</span>
+      <span><i style="background:${c2}"></i><strong>${l2}</strong> · ${p2}% · ${d2}/${t2}</span>
+      <span><i style="background:${c3}"></i><strong>${l3}</strong> · ${p3}% · ${d3}/${t3}</span>
+    </div>
+  </div>`;
+}
+
 function rowInd(lab, pair, color, task, scope) {
   const [d, t] = pair;
   const attrs = task ? ` data-task="${task}" data-scope="${scope || "all"}" class="row-ind clickable"` : ` class="row-ind"`;
@@ -544,34 +571,12 @@ function renderPose(ch) {
 
   let html = dateFilterBar() + `<div class="kpis">
     <div class="kpi"><div class="lab">Fouilles (tous)</div><div class="val">${pct(fouilleAll, fouilleTot)} %</div><div class="sub">${fouilleAll} / ${fouilleTot}</div></div>
-    <div class="kpi fb"><div class="lab">Supports</div><div class="val">${supportDone}</div><div class="sub">MATAGE · ${supportDone}/${supportTot}</div></div>
+    <div class="kpi fb"><div class="lab">Supports (hors Anc)</div><div class="val">${supportDone}</div><div class="sub">matage − Anc · ${supportDone}/${supportTot}</div></div>
     <div class="kpi gc"><div class="lab">Béton coulé</div><div class="val">${nf(m.betonAll)} m³</div><div class="sub">${nf(m.betonReg)} + ${nf(m.betonAnc)} Anc</div></div>
     <div class="kpi pose"><div class="lab">Console / Poutre</div><div class="val">${pct(m.console[0], m.console[1])} %</div><div class="sub">${m.console[0]} / ${m.console[1]}</div></div>
   </div>`;
 
-  html += `<section><h2>Supports classiques / Supports Ancrage</h2><div class="split">
-    <div class="col-card"><h3>Supports classiques <span class="tag reg">hors Anc</span></h3>
-      ${rowInd("Fouilles", m.fReg, "var(--gc)", "fouille", "reg")}
-      ${rowInd("Supports (matage hors Anc)", m.mReg, "var(--fb)", "matage", "reg")}
-      <div class="row-ind"><div><div class="lab">Béton coulé</div></div><div class="val">${nf(m.betonReg)} m³</div></div>
-      ${rowInd("Console / Poutre", m.console, "var(--pose)", "console", "reg")}
-      ${rowInd("Armements", m.armement, "var(--pose)", "armement", "reg")}
-      ${rowInd("Connexions", m.connexion, "var(--sx)", "connexion", "reg")}
-      ${rowInd("DE", m.deReg, "var(--gc)", "de", "reg")}
-      ${rowInd("Goudron", m.goudronReg, "var(--gc)", "goudron", "reg")}
-    </div>
-    <div class="col-card"><h3>Supports Ancrage <span class="tag anc">contient Anc</span></h3>
-      ${rowInd("Fouilles", m.fAnc, "var(--gc)", "fouille", "anc")}
-      ${rowInd("Supports Ancrage (matage)", m.mAnc, "var(--fb)", "matage", "anc")}
-      <div class="row-ind"><div><div class="lab">Béton coulé</div></div><div class="val">${nf(m.betonAnc)} m³</div></div>
-      ${rowInd("Hauban ancrage", m.hauban, "var(--ad)", "hauban", "anc")}
-      ${rowInd("DE", m.deAnc, "var(--gc)", "de", "anc")}
-      ${rowInd("Goudron", m.goudronAnc, "var(--gc)", "goudron", "anc")}
-      ${rowInd("Ardrox", m.ardroxAnc, "var(--gc)", "ardrox", "anc")}
-    </div>
-  </div></section>`;
-
-  /* ── Visuels Pose : 3 doubles anneaux + Connexion seul ── */
+  /* ── Visuels Pose : doubles anneaux + triple anneau ── */
   html += `<section><h2>Avancement visuel — Pose</h2><div class="pies">
     ${doublePie(
       m.fAnc[0], m.fAnc[1],
@@ -593,18 +598,39 @@ function renderPose(ch) {
       m.connexionStd[0], m.connexionStd[1],
       m.connexionAutres[0], m.connexionAutres[1],
       "Connexions",
-	  "CONNEXION",
+      "CONNEXION",
       "Autres (AXE,SECT…)",
       "#d17fa5", "#8a5fb0", "autres"
     )}
-    ${doublePie(
+    ${triplePie(
       m.de[0], m.de[1],
       m.goudron[0], m.goudron[1],
-      "DE / Goudron",
-      "DE",
-      "Goudron",
-      "#b7881a", "#e08a1e", "DE"
+      m.ardrox[0], m.ardrox[1],
+      "DE / Goudron / Ardrox",
+      "DE", "Goudron", "Ardrox",
+      "#b7881a", "#e08a1e", "#0e9aa7", "DE"
     )}
+  </div></section>`;
+  html += `<section><h2>Supports classiques / Supports Ancrage</h2><div class="split">
+    <div class="col-card"><h3>Supports classiques <span class="tag reg">hors Anc</span></h3>
+      ${rowInd("Fouilles", m.fReg, "var(--gc)", "fouille", "reg")}
+      ${rowInd("Supports (matage hors Anc)", m.mReg, "var(--fb)", "matage", "reg")}
+      <div class="row-ind"><div><div class="lab">Béton coulé</div></div><div class="val">${nf(m.betonReg)} m³</div></div>
+      ${rowInd("Console / Poutre", m.console, "var(--pose)", "console", "reg")}
+      ${rowInd("Armements", m.armement, "var(--pose)", "armement", "reg")}
+      ${rowInd("Connexions", m.connexion, "var(--sx)", "connexion", "reg")}
+      ${rowInd("DE", m.deReg, "var(--gc)", "de", "reg")}
+      ${rowInd("Goudron", m.goudronReg, "var(--gc)", "goudron", "reg")}
+    </div>
+    <div class="col-card"><h3>Supports Ancrage <span class="tag anc">contient Anc</span></h3>
+      ${rowInd("Fouilles", m.fAnc, "var(--gc)", "fouille", "anc")}
+      ${rowInd("Supports Ancrage (matage)", m.mAnc, "var(--fb)", "matage", "anc")}
+      <div class="row-ind"><div><div class="lab">Béton coulé</div></div><div class="val">${nf(m.betonAnc)} m³</div></div>
+      ${rowInd("Hauban ancrage", m.hauban, "var(--ad)", "hauban", "anc")}
+      ${rowInd("DE", m.deAnc, "var(--gc)", "de", "anc")}
+      ${rowInd("Goudron", m.goudronAnc, "var(--gc)", "goudron", "anc")}
+      ${rowInd("Ardrox", m.ardroxAnc, "var(--gc)", "ardrox", "anc")}
+    </div>
   </div></section>`;
 
   html += `<section><h2>Pose — Avancement</h2><div class="bigs">
@@ -673,7 +699,7 @@ function renderDepose(ch) {
       d.connexionStd[0], d.connexionStd[1],
       d.connexionAutres[0], d.connexionAutres[1],
       "Connexions",
-	  "CONNEXION",
+      "CONNEXION",
       "Autres (AXE,SECT…)",
       "#0e9aa7", "#2f6f9f", "autres"
     )}
