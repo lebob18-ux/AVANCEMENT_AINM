@@ -161,7 +161,7 @@
 
   <div class="foot">
     <span>SUIVI PCLE-MMM</span>
-    
+    <span>OUTIL BOB</span>
   </div>
 </div>
 
@@ -544,7 +544,7 @@ function renderPose(ch) {
 
   let html = dateFilterBar() + `<div class="kpis">
     <div class="kpi"><div class="lab">Fouilles (tous)</div><div class="val">${pct(fouilleAll, fouilleTot)} %</div><div class="sub">${fouilleAll} / ${fouilleTot}</div></div>
-    <div class="kpi fb"><div class="lab">Supports (hors Anc)</div><div class="val">${supportDone}</div><div class="sub">matage − Anc · ${supportDone}/${supportTot}</div></div>
+    <div class="kpi fb"><div class="lab">Supports</div><div class="val">${supportDone}</div><div class="sub">MATAGE · ${supportDone}/${supportTot}</div></div>
     <div class="kpi gc"><div class="lab">Béton coulé</div><div class="val">${nf(m.betonAll)} m³</div><div class="sub">${nf(m.betonReg)} + ${nf(m.betonAnc)} Anc</div></div>
     <div class="kpi pose"><div class="lab">Console / Poutre</div><div class="val">${pct(m.console[0], m.console[1])} %</div><div class="sub">${m.console[0]} / ${m.console[1]}</div></div>
   </div>`;
@@ -574,27 +574,27 @@ function renderPose(ch) {
   /* ── Visuels Pose : 3 doubles anneaux + Connexion seul ── */
   html += `<section><h2>Avancement visuel — Pose</h2><div class="pies">
     ${doublePie(
-      m.fReg[0], m.fReg[1],
       m.fAnc[0], m.fAnc[1],
-      "Supp / Anc · Fouilles",
-      "Classiques (hors Anc)",
-      "Ancrage",
-      "#2f6f9f", "#0e9aa7", "class."
+      m.fReg[0], m.fReg[1],
+      "Fouille . Supp / Anc",
+      "ANCRAGE",
+      "SUPPORT",
+      "#2f6f9f", "#0e9aa7", "ANC."
     )}
     ${doublePie(
       m.console[0], m.console[1],
       m.armement[0], m.armement[1],
       "Console / Armement",
       "Console / Poutre",
-      "Armement (simple + double)",
+      "Armement",
       "#2f8f63", "#8a5fb0", "cons."
     )}
     ${doublePie(
-      m.connexionAutres[0], m.connexionAutres[1],
       m.connexionStd[0], m.connexionStd[1],
+      m.connexionAutres[0], m.connexionAutres[1],
       "Connexions",
+	  "CONNEXION",
       "Autres (AXE,SECT…)",
-      "CONNEXION",
       "#d17fa5", "#8a5fb0", "autres"
     )}
     ${doublePie(
@@ -670,11 +670,11 @@ function renderDepose(ch) {
     ${pie(d.console[0], d.console[1], "#2f8f63", "Console/Poutre")}
     ${pie(d.armement[0], d.armement[1], "#8a5fb0", "Armements")}
     ${doublePie(
-      d.connexionAutres[0], d.connexionAutres[1],
       d.connexionStd[0], d.connexionStd[1],
+      d.connexionAutres[0], d.connexionAutres[1],
       "Connexions",
+	  "CONNEXION",
       "Autres (AXE,SECT…)",
-      "CONNEXION",
       "#0e9aa7", "#2f6f9f", "autres"
     )}
     ${pie(d.massif[0], d.massif[1], "#c4543b", "Massifs")}
