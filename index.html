@@ -196,7 +196,7 @@ function savePrefs() {
 
 async function fetchAll() {
   let out = [], from = 0, step = 1000;
-  const cols = "id,Chantier,Support,Tache,type,Fait,etat,admin_etat,beton_prevu,beton_coule,date_fait";
+  const cols = "id,Chantier,Support,Tache,type,Fait,etat,admin_etat,beton_prevu,beton_coule,info,date_fait";
   for (;;) {
     const r = await fetch(`${SUPABASE_URL}/rest/v1/suivi_sutx_v2?select=${cols}&order=id.asc`, {
       headers: {
@@ -231,6 +231,18 @@ function volBeton(rows, ancFilter) {
   return sub.reduce((s, r) => s + (parseFloat(r.beton_coule) || 0), 0);
 }
 
+// Le volume prévu est renseigné dans info sur les tâches BETON.
+function volBetonPrevu(rows, ancFilter) {
+  let sub = rows.filter(r => key(r.Tache) === "BETON");
+  if (ancFilter === true) sub = sub.filter(r => isAnc(r.Support));
+  if (ancFilter === false) sub = sub.filter(r => !isAnc(r.Support));
+  return sub.reduce((sum, r) => {
+    const raw = String(r.info ?? "").trim().replace(",", ".");
+    const match = raw.match(/-?\d+(?:\.\d+)?/);
+    return sum + (match ? (parseFloat(match[0]) || 0) : 0);
+  }, 0);
+}
+
 function metrics(rows) {
   const fouille = r => key(r.Tache) === "FOUILLE" && key(r.type) === "GC";
   const matage = r => key(r.Tache) === "MATAGE" && key(r.type) === "GC";
@@ -260,6 +272,9 @@ function metrics(rows) {
     betonReg: volBeton(rows, false),
     betonAnc: volBeton(rows, true),
     betonAll: volBeton(rows, null),
+    betonPrevuReg: volBetonPrevu(rows, false),
+    betonPrevuAnc: volBetonPrevu(rows, true),
+    betonPrevu: volBetonPrevu(rows, null),
     console: console_, armement, connexion, connexionStd, connexionAutres,
     de, deReg, deAnc, goudron, goudronReg, goudronAnc, ardrox, ardroxAnc, ardroxReg, hauban, fktArm, fktAt,
     _rows: rows
@@ -572,7 +587,7 @@ function renderPose(ch) {
   let html = dateFilterBar() + `<div class="kpis">
     <div class="kpi"><div class="lab">Fouilles (tous)</div><div class="val">${pct(fouilleAll, fouilleTot)} %</div><div class="sub">${fouilleAll} / ${fouilleTot}</div></div>
     <div class="kpi fb"><div class="lab">Supports (hors Anc)</div><div class="val">${supportDone}</div><div class="sub">matage − Anc · ${supportDone}/${supportTot}</div></div>
-    <div class="kpi gc"><div class="lab">Béton coulé</div><div class="val">${nf(m.betonAll)} m³</div><div class="sub">${nf(m.betonReg)} + ${nf(m.betonAnc)} Anc</div></div>
+    <div class="kpi gc"><div class="lab">Béton prévu</div><div class="val">${nf(m.betonPrevu)} m³</div><div class="sub" style="color:var(--pose);font-weight:600">(Réel coulé : ${nf(m.betonAll)} m³)</div></div>
     <div class="kpi pose"><div class="lab">Console / Poutre</div><div class="val">${pct(m.console[0], m.console[1])} %</div><div class="sub">${m.console[0]} / ${m.console[1]}</div></div>
   </div>`;
 
@@ -615,7 +630,7 @@ function renderPose(ch) {
     <div class="col-card"><h3>Supports classiques <span class="tag reg">hors Anc</span></h3>
       ${rowInd("Fouilles", m.fReg, "var(--gc)", "fouille", "reg")}
       ${rowInd("Supports (matage hors Anc)", m.mReg, "var(--fb)", "matage", "reg")}
-      <div class="row-ind"><div><div class="lab">Béton coulé</div></div><div class="val">${nf(m.betonReg)} m³</div></div>
+      <div class="row-ind"><div><div class="lab">Béton prévu</div></div><div class="val">${nf(m.betonPrevuReg)} m³ <span style="color:var(--pose);font-size:13px;font-weight:600">(${nf(m.betonReg)} réel)</span></div></div>
       ${rowInd("Console / Poutre", m.console, "var(--pose)", "console", "reg")}
       ${rowInd("Armements", m.armement, "var(--pose)", "armement", "reg")}
       ${rowInd("Connexions", m.connexion, "var(--sx)", "connexion", "reg")}
@@ -625,7 +640,7 @@ function renderPose(ch) {
     <div class="col-card"><h3>Supports Ancrage <span class="tag anc">contient Anc</span></h3>
       ${rowInd("Fouilles", m.fAnc, "var(--gc)", "fouille", "anc")}
       ${rowInd("Supports Ancrage (matage)", m.mAnc, "var(--fb)", "matage", "anc")}
-      <div class="row-ind"><div><div class="lab">Béton coulé</div></div><div class="val">${nf(m.betonAnc)} m³</div></div>
+      <div class="row-ind"><div><div class="lab">Béton prévu</div></div><div class="val">${nf(m.betonPrevuAnc)} m³ <span style="color:var(--pose);font-size:13px;font-weight:600">(${nf(m.betonAnc)} réel)</span></div></div>
       ${rowInd("Hauban ancrage", m.hauban, "var(--ad)", "hauban", "anc")}
       ${rowInd("DE", m.deAnc, "var(--gc)", "de", "anc")}
       ${rowInd("Goudron", m.goudronAnc, "var(--gc)", "goudron", "anc")}
@@ -649,7 +664,7 @@ function renderPose(ch) {
   if (ch === "ALL") {
     const chantiers = [...new Set(ROWS.map(r => r.Chantier))].sort((a, b) => a.localeCompare(b, "fr"));
     html += `<section><h2>Synthèse par chantier</h2><table>
-      <thead><tr><th>Chantier</th><th class="n">Fouilles class.</th><th class="n">Fouilles Anc</th><th class="n">Supports</th><th class="n">Béton</th><th class="n">Consoles</th><th class="n">Armements</th><th class="n">Connexions</th></tr></thead><tbody>`;
+      <thead><tr><th>Chantier</th><th class="n">Fouilles class.</th><th class="n">Fouilles Anc</th><th class="n">Supports</th><th class="n">Béton prévu (réel en vert)</th><th class="n">Consoles</th><th class="n">Armements</th><th class="n">Connexions</th></tr></thead><tbody>`;
     chantiers.forEach(c => {
       const mm = metrics(filterCh(ROWS, c));
       html += `<tr><td><strong>${c}</strong></td>
