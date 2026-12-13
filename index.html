@@ -267,6 +267,7 @@ function metrics(rows) {
   const hauban = cnt(rows, r => key(r.type) === "POSE" && /HAUBAN ANCRAGE/i.test(r.Tache || "") && isAnc(r.Support));
   const ardroxAnc = cnt(rows, r => key(r.Tache) === "ARDROX" && isAnc(r.Support));
   const ardroxReg = cnt(rows, r => key(r.Tache) === "ARDROX" && !isAnc(r.Support));
+  const support = cnt(rows, r => key(r.type) === "POSE" && key(r.Tache) === "SUPPORT");
   return {
     fReg, fAnc, mReg, mAnc,
     betonReg: volBeton(rows, false),
@@ -275,7 +276,7 @@ function metrics(rows) {
     betonPrevuReg: volBetonPrevu(rows, false),
     betonPrevuAnc: volBetonPrevu(rows, true),
     betonPrevu: volBetonPrevu(rows, null),
-    console: console_, armement, connexion, connexionStd, connexionAutres,
+    support, console: console_, armement, connexion, connexionStd, connexionAutres,
     de, deReg, deAnc, goudron, goudronReg, goudronAnc, ardrox, ardroxAnc, ardroxReg, hauban, fktArm, fktAt,
     _rows: rows
   };
@@ -285,6 +286,9 @@ function metricsDepose(rows) {
   const dep = rows.filter(r => key(r.type) === "DEPOSE");
   return {
     console: cnt(dep, r => /CONSOLE DE LIGNE/i.test(r.Tache || "") || /\bPOUTRE\b/i.test(r.Tache || "")),
+    consoleLigne: cnt(dep, r => /CONSOLE DE LIGNE/i.test(r.Tache || "")),
+    poutre: cnt(dep, r => /\bPOUTRE\b/i.test(r.Tache || "")),
+    support: cnt(dep, r => key(r.Tache) === "SUPPORT"),
     armement: cnt(dep, r => key(r.Tache) === "ARMEMENT" || key(r.Tache) === "ARMEMENT DOUBLE"),
     connexion: cnt(dep, r => /CONNEXION/i.test(r.Tache || "")),
     connexionStd: cnt(dep, r => key(r.Tache) === "CONNEXION"),
@@ -435,6 +439,7 @@ function bindClicks(root, rows) {
 
       let pred;
       if (task === "fouille") pred = r => key(r.Tache) === "FOUILLE" && key(r.type) === "GC";
+	  else if (task === "support") pred = r => key(r.type) === "POSE" && key(r.Tache) === "SUPPORT";
       else if (task === "matage") pred = r => key(r.Tache) === "MATAGE" && key(r.type) === "GC";
       else if (task === "console") pred = r => key(r.type) === "POSE" && (/CONSOLE DE LIGNE/i.test(r.Tache || "") || /\bPOUTRE\b/i.test(r.Tache || ""));
       else if (task === "armement") pred = r => key(r.type) === "POSE" && (key(r.Tache) === "ARMEMENT" || key(r.Tache) === "ARMEMENT DOUBLE");
@@ -456,7 +461,7 @@ function bindClicks(root, rows) {
 
       const list = listSupports(rows, pred, false);
       const title = el.querySelector(".lab")?.textContent?.replace(/\s*›\s*$/, "").trim() || task;
-      const showTache = task === "armement" || task === "dep-armement" || task === "console" || task === "dep-console";
+      const showTache = task === "armement" || task === "dep-armement" || task === "console" || task === "dep-console" || task === "connexion" || task === "dep-connexion";
       const htmlPanel = detailHtml(title, list, showTache);
       if (panel && panel.classList.contains("detail-panel")) {
         panel.outerHTML = htmlPanel;
@@ -587,7 +592,7 @@ function renderPose(ch) {
   let html = dateFilterBar() + `<div class="kpis">
     <div class="kpi"><div class="lab">Fouilles (tous)</div><div class="val">${pct(fouilleAll, fouilleTot)} %</div><div class="sub">${fouilleAll} / ${fouilleTot}</div></div>
     <div class="kpi fb"><div class="lab">Supports (hors Anc)</div><div class="val">${supportDone}</div><div class="sub">matage − Anc · ${supportDone}/${supportTot}</div></div>
-    <div class="kpi gc"><div class="lab">Béton prévu</div><div class="val">${nf(m.betonPrevu)} m³</div><div class="sub" style="color:var(--pose);font-weight:600">(Réel coulé : ${nf(m.betonAll)} m³)</div></div>
+    <div class="kpi gc"><div class="lab">Béton prévu</div><div class="val">${nf(m.betonPrevu)} m³</div><div class="sub" style="color:var(--pose);font-weight:600">(Calculé coulé : ${nf(m.betonAll)} m³)</div></div>
     <div class="kpi pose"><div class="lab">Console / Poutre</div><div class="val">${pct(m.console[0], m.console[1])} %</div><div class="sub">${m.console[0]} / ${m.console[1]}</div></div>
   </div>`;
 
@@ -630,7 +635,7 @@ function renderPose(ch) {
     <div class="col-card"><h3>Supports classiques <span class="tag reg">hors Anc</span></h3>
       ${rowInd("Fouilles", m.fReg, "var(--gc)", "fouille", "reg")}
       ${rowInd("Supports (matage hors Anc)", m.mReg, "var(--fb)", "matage", "reg")}
-      <div class="row-ind"><div><div class="lab">Béton prévu</div></div><div class="val">${nf(m.betonPrevuReg)} m³ <span style="color:var(--pose);font-size:13px;font-weight:600">(${nf(m.betonReg)} réel)</span></div></div>
+      <div class="row-ind"><div><div class="lab">Béton prévu</div></div><div class="val">${nf(m.betonPrevuReg)} m³ <span style="color:var(--pose);font-size:13px;font-weight:600">(${nf(m.betonReg)} Calculé)</span></div></div>
       ${rowInd("Console / Poutre", m.console, "var(--pose)", "console", "reg")}
       ${rowInd("Armements", m.armement, "var(--pose)", "armement", "reg")}
       ${rowInd("Connexions", m.connexion, "var(--sx)", "connexion", "reg")}
@@ -640,20 +645,12 @@ function renderPose(ch) {
     <div class="col-card"><h3>Supports Ancrage <span class="tag anc">contient Anc</span></h3>
       ${rowInd("Fouilles", m.fAnc, "var(--gc)", "fouille", "anc")}
       ${rowInd("Supports Ancrage (matage)", m.mAnc, "var(--fb)", "matage", "anc")}
-      <div class="row-ind"><div><div class="lab">Béton prévu</div></div><div class="val">${nf(m.betonPrevuAnc)} m³ <span style="color:var(--pose);font-size:13px;font-weight:600">(${nf(m.betonAnc)} réel)</span></div></div>
+      <div class="row-ind"><div><div class="lab">Béton prévu</div></div><div class="val">${nf(m.betonPrevuAnc)} m³ <span style="color:var(--pose);font-size:13px;font-weight:600">(${nf(m.betonAnc)} Calculé)</span></div></div>
       ${rowInd("Hauban ancrage", m.hauban, "var(--ad)", "hauban", "anc")}
       ${rowInd("DE", m.deAnc, "var(--gc)", "de", "anc")}
       ${rowInd("Goudron", m.goudronAnc, "var(--gc)", "goudron", "anc")}
       ${rowInd("Ardrox", m.ardroxAnc, "var(--gc)", "ardrox", "anc")}
     </div>
-  </div></section>`;
-
-  html += `<section><h2>Pose — Avancement</h2><div class="bigs">
-    ${big("Console / Poutre", m.console, "POSE · CONSOLE DE LIGNE + POUTRE", "var(--pose)", "console")}
-    ${big("Armements", m.armement, "POSE · ARMEMENT + ARMEMENT DOUBLE", "var(--pose)", "armement")}
-    ${big("Connexions", m.connexion, "type POSE", "var(--sx)", "connexion")}
-    ${big("DE", m.de, "type GC — hors dépose", "var(--gc)", "de")}
-    ${big("Goudron", m.goudron, "tâches GOUDRON", "var(--gc)", "goudron")}
   </div></section>`;
 
   html += `<section><h2>Suivi FKT</h2><div class="bigs">
@@ -664,7 +661,7 @@ function renderPose(ch) {
   if (ch === "ALL") {
     const chantiers = [...new Set(ROWS.map(r => r.Chantier))].sort((a, b) => a.localeCompare(b, "fr"));
     html += `<section><h2>Synthèse par chantier</h2><table>
-      <thead><tr><th>Chantier</th><th class="n">Fouilles class.</th><th class="n">Fouilles Anc</th><th class="n">Supports</th><th class="n">Béton prévu (réel en vert)</th><th class="n">Consoles</th><th class="n">Armements</th><th class="n">Connexions</th></tr></thead><tbody>`;
+      <thead><tr><th>Chantier</th><th class="n">Fouilles class.</th><th class="n">Fouilles Anc</th><th class="n">Supports</th><th class="n">Béton prévu (Calculé en vert)</th><th class="n">Consoles</th><th class="n">Armements</th><th class="n">Connexions</th></tr></thead><tbody>`;
     chantiers.forEach(c => {
       const mm = metrics(filterCh(ROWS, c));
       html += `<tr><td><strong>${c}</strong></td>
@@ -708,7 +705,22 @@ function renderDepose(ch) {
   </div>`;
 
   html += `<section><h2>Avancement visuel — Dépose</h2><div class="pies">
-    ${pie(d.console[0], d.console[1], "#2f8f63", "Console/Poutre")}
+    ${doublePie(
+      d.consoleLigne[0], d.consoleLigne[1],
+      d.poutre[0], d.poutre[1],
+      "Console / Poutre",
+      "Console de ligne",
+      "Poutre",
+      "#2f8f63", "#e08a1e", "cons."
+    )}
+    ${doublePie(
+      d.support[0], d.support[1],
+      d.massif[0], d.massif[1],
+      "Support / Massif",
+      "Support",
+      "Massif / Haut massif",
+      "#2f6f9f", "#c4543b", "supp."
+    )}
     ${pie(d.armement[0], d.armement[1], "#8a5fb0", "Armements")}
     ${doublePie(
       d.connexionStd[0], d.connexionStd[1],
@@ -718,14 +730,6 @@ function renderDepose(ch) {
       "Autres (AXE,SECT…)",
       "#0e9aa7", "#2f6f9f", "autres"
     )}
-    ${pie(d.massif[0], d.massif[1], "#c4543b", "Massifs")}
-  </div></section>`;
-
-  html += `<section><h2>Dépose — Avancement</h2><div class="bigs">
-    ${big("Console / Poutre", d.console, "dépose CONSOLE DE LIGNE + POUTRE", "var(--pose)", "dep-console")}
-    ${big("Armements", d.armement, "dépose ARMEMENT + ARMEMENT DOUBLE", "var(--pose)", "dep-armement")}
-    ${big("Connexions", d.connexion, "dépose CONNEXION", "var(--sx)", "dep-connexion")}
-    ${big("Massif / Haut massif", d.massif, "MASSIF + HAUT MASSIF", "var(--dep)", "dep-massif")}
   </div></section>`;
 
   document.getElementById("content").innerHTML = html;
