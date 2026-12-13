@@ -47,7 +47,8 @@
   .col-card h3{font-size:14px;margin-bottom:14px;display:flex;align-items:center;gap:8px}
   .tag{font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;color:#fff}
   .tag.reg{background:var(--sx)}.tag.anc{background:var(--ad)}
-  .row-ind{display:flex;justify-content:space-between;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--ln)}
+  .row-ind{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--ln)}
+  .row-ind .prog{flex:0 0 100%;order:3}
   .row-ind:last-child{border-bottom:0}
   .row-ind .lab{font-size:13px;color:var(--mu)}
   .row-ind .val{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -558,9 +559,9 @@ function triplePie(d1, t1, d2, t2, d3, t3, title, l1, l2, l3, c1, c2, c3, center
 function rowInd(lab, pair, color, task, scope) {
   const [d, t] = pair;
   const attrs = task ? ` data-task="${task}" data-scope="${scope || "all"}" class="row-ind clickable"` : ` class="row-ind"`;
-  return `<div${attrs}><div><div class="lab">${lab}</div>
-    <div class="prog"><i style="width:${pct(d, t)}%;background:${color}"></i></div></div>
-    <div class="val">${d} <span class="sub">/ ${t}</span></div></div>`;
+  return `<div${attrs}><div class="lab">${lab}</div>
+    <div class="val">${d} <span class="sub">/ ${t}</span></div>
+    <div class="prog"><i style="width:${pct(d, t)}%;background:${color}"></i></div></div>`;
 }
 
 function big(lab, pair, sub, color, task, scope) {
